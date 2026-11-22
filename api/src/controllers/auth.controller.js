@@ -1,5 +1,18 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../lib/prisma.js";
+import jwt from "jsonwebtoken";
+import "dotenv/config";
+
+const signToken = (user) => {
+  return jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRE || "1d" },
+  );
+};
 
 const publicUser = ({ id, firstName, lastName, email, role }) => ({
   id,
@@ -21,7 +34,7 @@ export const registerStaff = async (req, res) => {
       password: await bcrypt.hash(password, 10),
     },
   });
-  res.status(201).json({ user: publicUser(user) });
+  res.status(201).json({ user: publicUser(user), token: signToken(user) });
 };
 
 export const registerCustomer = async (req, res) => {
@@ -47,11 +60,11 @@ export const registerCustomer = async (req, res) => {
 export const loginStaff = async (req, res) => {
   const { email, password } = req.body;
   const user = await prisma.staff.findUnique({ where: { email } });
-  const validPassword = await bcrypt.compare(password, user.password);
-  if (!user || !validPassword) {
+  const valid = user && (await bcrypt.compare(password, user.password));
+  if (!valid) {
     return res.status(401).json({ error: "Invalid Email or Password" });
   }
-  res.json({ user: publicUser(user) });
+  res.json({ user: publicUser(user), token: signToken(user) });
 };
 
 export const currentUser = async (req, res) => {
