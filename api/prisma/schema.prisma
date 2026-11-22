@@ -21,10 +21,10 @@ enum Role {
 model Staff {
   id               Int         @id @default(autoincrement())
   firstName        String
-  middleName       String
+  middleName       String?
   lastName         String
   email            String      @unique
-  phone            Int         @unique
+  phone            String      @unique
   password         String
   role             Role        @default(ADMIN)
   registrationDate DateTime    @default(now())
@@ -34,10 +34,10 @@ model Staff {
 model Customers {
   id               Int      @id @default(autoincrement())
   firstName        String
-  middleName       String
+  middleName       String?
   lastName         String
   email            String   @unique
-  phone            Int      @unique
+  phone            String   @unique
   password         String
   birthDate        DateTime
   registrationDate DateTime @default(now())
