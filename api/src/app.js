@@ -2,6 +2,7 @@ import express from "express";
 import "dotenv/config";
 import cors from "cors";
 import helmet from "helmet";
+import authRoutes from "./routes/auth.routes.js";
 
 const app = express();
 
@@ -11,8 +12,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.get("/", (req, res) => {
-  res.json({ message: "Welcome to the INV API" });
+  res.json({ message: "Welcome to the Inventory and sales management API" });
 });
+
+app.use("/api/auth", authRoutes);
 
 app.use((req, res) => res.status(404).json({ error: "Route not found" }));
 
