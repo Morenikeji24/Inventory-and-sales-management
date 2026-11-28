@@ -2,20 +2,34 @@ import request from "supertest";
 import app from "../../src/app.js";
 import { prisma } from "../../lib/prisma.js";
 import bcrypt from "bcryptjs";
-import { expect, it, describe, vi, beforeEach } from "vitest";
-import { email } from "zod";
+import { expect, it, describe, vi, beforeEach, beforeAll } from "vitest";
 
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
     staff: {
       findUnique: vi.fn(),
+      create: vi.fn(),
     },
+    customers: { create: vi.fn() },
   },
 }));
+
+beforeAll(() => {
+  process.env.JWT_SECRET = "test-secret";
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+const staffBody = {
+  firstName: "John",
+  middleName: "Paul",
+  lastName: "Doe",
+  email: "John@gmail.com",
+  phone: "+1555555555",
+  password: "12345678",
+};
 
 describe("POST /api/auth/staff/login (controller)", () => {
   it("Rejects a staff that doesn't exist", async () => {
@@ -44,6 +58,25 @@ describe("POST /api/auth/staff/login (controller)", () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error).toEqual("Invalid Email or Password");
+  });
+
+  it("Successfully logs in", async () => {
+    prisma.staff.findUnique.mockResolvedValue({
+      id: 1,
+      firstName: "John",
+      lastName: "Doe",
+      email: "John@gmail.com",
+      password: await bcrypt.hash("correct-password", 10),
+    });
+
+    const res = await request(app).post("/api/auth/staff/login").send({
+      email: "John@gmail.com",
+      password: "correct-password",
+    });
+
+    expect(res.status).toBe(200);
+    expect(typeof res.body.token).toBe("string");
+    expect(res.body.user).not.toHaveProperty("password");
   });
 });
 
@@ -77,7 +110,58 @@ describe("GET /api/auth/user/:id (controller)", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user.email).toEqual("John@gmail.com");
-    expect(res.body).not.toHaveProperty("password");
+    expect(res.body.user).not.toHaveProperty("password");
     expect(prisma.staff.findUnique).toHaveBeenCalledWith({ where: { id: 1 } });
+  });
+});
+
+describe("register (real controllers)", () => {
+  it("registers staff, hashes the password and hides it", async () => {
+    prisma.staff.create.mockImplementation(async ({ data }) => ({
+      id: 1,
+      ...data,
+    }));
+
+    const res = await request(app)
+      .post("/api/auth/staff/register")
+      .send(staffBody);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toHaveProperty("token");
+    expect(res.body.user).not.toHaveProperty("password");
+
+    const saved = prisma.staff.create.mock.calls[0][0].data;
+    expect(saved.password).not.toBe("12345678");
+    expect(await bcrypt.compare("12345678", saved.password)).toBe(true);
+  });
+
+  it("returns 409 for a duplicate email", async () => {
+    prisma.staff.create.mockRejectedValue({ code: "P2002" });
+
+    const res = await request(app)
+      .post("/api/auth/staff/register")
+      .send(staffBody);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual("Already exists");
+  });
+
+  it("registers a customer with a hashed password", async () => {
+    prisma.customers.create.mockImplementation(async ({ data }) => ({
+      id: 1,
+      ...data,
+    }));
+
+    const res = await request(app)
+      .post("/api/auth/customer/register/1")
+      .send({ ...staffBody, birthDate: "2000-01-01" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.message).toEqual("Customer successfully registered");
+
+    const saved = prisma.customers.create.mock.calls[0][0].data;
+    expect(saved.password).not.toBe("12345678");
+    expect(saved.createdBy).toBe(1);
+    expect(saved.birthDate).toBeInstanceOf(Date);
   });
 });
