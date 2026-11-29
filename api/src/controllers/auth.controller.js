@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import jwt from "jsonwebtoken";
 import "dotenv/config";
 
-const signToken = (user) => {
+export const signToken = (user) => {
   return jwt.sign(
     {
       id: user.id,
@@ -69,7 +69,7 @@ export const loginStaff = async (req, res) => {
 
 export const currentUser = async (req, res) => {
   const user = await prisma.staff.findUnique({
-    where: { id: Number(req.params.id) },
+    where: { id: Number(req.user.id) },
   });
   if (!user) return res.status(401).json({ error: "User no longer exists" });
   res.json({ user: publicUser(user) });
