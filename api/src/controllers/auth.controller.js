@@ -40,7 +40,7 @@ export const registerStaff = async (req, res) => {
 export const registerCustomer = async (req, res) => {
   const { firstName, middleName, lastName, email, password, phone, birthDate } =
     req.body;
-  const createdBy = Number(req.params.id);
+  const createdBy = Number(req.user.id);
 
   const customer = await prisma.customers.create({
     data: {
