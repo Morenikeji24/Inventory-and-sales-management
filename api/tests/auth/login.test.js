@@ -3,6 +3,7 @@ import app from "../../src/app.js";
 import { prisma } from "../../lib/prisma.js";
 import bcrypt from "bcryptjs";
 import { expect, it, describe, vi, beforeEach, beforeAll } from "vitest";
+import { signToken } from "../../src/controllers/auth.controller.js";
 
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
@@ -80,24 +81,39 @@ describe("POST /api/auth/staff/login (controller)", () => {
   });
 });
 
-describe("GET /api/auth/user/:id (controller)", () => {
-  it("Rejects a user that no longer exists", async () => {
+describe("GET /api/auth/user (controller)", () => {
+  it("Rejects a request with no token", async () => {
+    const res = await request(app).get("/api/auth/user");
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toEqual("Missing bearer token");
+    expect(prisma.staff.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("Rejects an invalid token", async () => {
+    const res = await request(app)
+      .get("/api/auth/user")
+      .set("Authorization", "Bearer Garbage");
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toEqual("Invalid or expired token");
+    expect(prisma.staff.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("Rejects a token for a user that no longer exists", async () => {
+    const token = signToken({ id: 99, email: "gone@gmail.com" });
     prisma.staff.findUnique.mockResolvedValue(null);
 
-    const res = await request(app).get("/api/auth/user/1");
+    const res = await request(app)
+      .get("/api/auth/user")
+      .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(401);
     expect(res.body.error).toEqual("User no longer exists");
   });
 
-  it("Rejects an invalid id", async () => {
-    const res = await request(app).get("/api/auth/user/abc");
-
-    expect(res.status).toBe(400);
-    expect(prisma.staff.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("Returns the user without the passsword", async () => {
+  it("Returns the user without the password", async () => {
+    const token = signToken({ id: 1, email: "John@gmail.com" });
     prisma.staff.findUnique.mockResolvedValue({
       id: 1,
       firstName: "John",
@@ -106,7 +122,9 @@ describe("GET /api/auth/user/:id (controller)", () => {
       password: "hashed-password",
     });
 
-    const res = await request(app).get("/api/auth/user/1");
+    const res = await request(app)
+      .get("/api/auth/user")
+      .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
     expect(res.body.user.email).toEqual("John@gmail.com");
