@@ -8,8 +8,17 @@ import {
   registerStaffSchema,
 } from "../validators/auth.js";
 import parseId from "../middleware/parseId.js";
+import errorHandler from "../middleware/errorHandler.js";
+import { authenticate } from "../middleware/auth.js";
+import rateLimit from "express-rate-limit";
 
 const router = Router();
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: { error: "Too many attempts, try again later" },
+});
 
 router.post(
   "/staff/register",
@@ -18,15 +27,16 @@ router.post(
 );
 router.post(
   "/staff/login",
+  authLimiter,
   validate(loginStaffSchema),
   asyncHandler(auth.loginStaff),
 );
 router.post(
-  "/customer/register/:id",
-  parseId("id"),
+  "/customer/register",
+  authenticate,
   validate(registerCustomerSchema),
   asyncHandler(auth.registerCustomer),
 );
-router.get("/user/:id", parseId("id"), asyncHandler(auth.currentUser));
+router.get("/user", authenticate, asyncHandler(auth.currentUser));
 
 export default router;
