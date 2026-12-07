@@ -4,6 +4,12 @@ import { prisma } from "../../lib/prisma.js";
 import bcrypt from "bcryptjs";
 import { expect, it, describe, vi, beforeEach, beforeAll } from "vitest";
 import { signToken } from "../../src/controllers/auth.controller.js";
+import jwt from "jsonwebtoken";
+
+const staffToken = jwt.sign(
+  { id: 7, email: "admin@example.com", role: "ADMIN" },
+  "test-secret",
+);
 
 vi.mock("../../lib/prisma.js", () => ({
   prisma: {
@@ -171,7 +177,8 @@ describe("register (real controllers)", () => {
     }));
 
     const res = await request(app)
-      .post("/api/auth/customer/register/1")
+      .post("/api/auth/customer/register")
+      .set("Authorization", `Bearer ${staffToken}`)
       .send({ ...staffBody, birthDate: "2000-01-01" });
 
     expect(res.status).toBe(201);
@@ -179,7 +186,7 @@ describe("register (real controllers)", () => {
 
     const saved = prisma.customers.create.mock.calls[0][0].data;
     expect(saved.password).not.toBe("12345678");
-    expect(saved.createdBy).toBe(1);
+    expect(saved.createdBy).toBe(7);
     expect(saved.birthDate).toBeInstanceOf(Date);
   });
 });
