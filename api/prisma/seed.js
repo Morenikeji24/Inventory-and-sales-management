@@ -58,6 +58,7 @@ async function main() {
         categoryId: snacks.id,
       },
     ],
+    skipDuplicates: true,
   });
 }
 

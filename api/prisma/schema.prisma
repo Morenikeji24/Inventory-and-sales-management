@@ -50,10 +50,12 @@ model Product {
   name        String
   description String
   producer    String
-  price       Decimal
+  price       Decimal  @db.Decimal(10, 2)
   stock       Int      @default(0)
   categoryId  Int
   category    Category @relation(fields: [categoryId], references: [id])
+
+  @@unique([name, producer])
 }
 
 model Category {
