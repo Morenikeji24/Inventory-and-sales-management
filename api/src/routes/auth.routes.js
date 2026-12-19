@@ -7,10 +7,9 @@ import {
   registerCustomerSchema,
   registerStaffSchema,
 } from "../validators/auth.js";
-import parseId from "../middleware/parseId.js";
-import errorHandler from "../middleware/errorHandler.js";
 import { authenticate } from "../middleware/auth.js";
 import rateLimit from "express-rate-limit";
+import { requireRole } from "../middleware/requireRole.js";
 
 const router = Router();
 
@@ -22,6 +21,8 @@ const authLimiter = rateLimit({
 
 router.post(
   "/staff/register",
+  authenticate,
+  requireRole("ADMIN"),
   validate(registerStaffSchema),
   asyncHandler(auth.registerStaff),
 );
