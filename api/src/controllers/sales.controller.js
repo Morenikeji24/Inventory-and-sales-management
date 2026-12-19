@@ -38,7 +38,7 @@ export const createSale = async (req, res) => {
       include: { items: true },
     });
   });
-  res.json({ sale });
+  res.status(201).json({ sale });
 };
 
 export const listSales = async (req, res) => {
