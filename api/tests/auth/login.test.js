@@ -6,7 +6,7 @@ import { expect, it, describe, vi, beforeEach, beforeAll } from "vitest";
 import { signToken } from "../../src/controllers/auth.controller.js";
 import jwt from "jsonwebtoken";
 
-const staffToken = jwt.sign(
+const adminToken = jwt.sign(
   { id: 7, email: "admin@example.com", role: "ADMIN" },
   "test-secret",
 );
@@ -148,6 +148,7 @@ describe("register (real controllers)", () => {
 
     const res = await request(app)
       .post("/api/auth/staff/register")
+      .set("Authorization", `Bearer ${adminToken}`)
       .send(staffBody);
 
     expect(res.status).toBe(201);
@@ -164,6 +165,7 @@ describe("register (real controllers)", () => {
 
     const res = await request(app)
       .post("/api/auth/staff/register")
+      .set("Authorization", `Bearer ${adminToken}`)
       .send(staffBody);
 
     expect(res.status).toBe(409);
@@ -178,7 +180,7 @@ describe("register (real controllers)", () => {
 
     const res = await request(app)
       .post("/api/auth/customer/register")
-      .set("Authorization", `Bearer ${staffToken}`)
+      .set("Authorization", `Bearer ${adminToken}`)
       .send({ ...staffBody, birthDate: "2000-01-01" });
 
     expect(res.status).toBe(201);

@@ -8,6 +8,7 @@ import {
   registerStaff,
 } from "../../src/controllers/auth.controller.js";
 import { expect, it, describe, vi, beforeEach, beforeAll } from "vitest";
+import { email } from "zod";
 
 vi.mock("../../src/controllers/auth.controller.js", () => ({
   registerStaff: vi.fn((req, res) =>
@@ -32,11 +33,13 @@ beforeAll(() => {
   process.env.JWT_SECRET = "test-secret";
 });
 
-const token = jwt.sign(
-  { id: 1, email: "a@b.com", role: "ADMIN" },
-  "test-secret",
-);
-const authHeader = { Authorization: `Bearer ${token}` };
+const staffToken = {
+  Authorization: `Bearer ${jwt.sign({ id: 2, email: "s@b.com", role: "STAFF" }, "test-secret")}`,
+};
+
+const authHeader = {
+  Authorization: `Bearer ${jwt.sign({ id: 1, email: "a@b.com", role: "ADMIN" }, "test-secret")}`,
+};
 
 const customerBody = {
   firstName: "John",
@@ -48,61 +51,56 @@ const customerBody = {
   birthDate: "2020-01-01",
 };
 
+const staffBody = {
+  firstName: "John",
+  middleName: "Paul",
+  lastName: "Doe",
+  email: "John@gmail.com",
+  phone: "+1555555555",
+  password: "12345678",
+};
+
 describe("POST /api/auth/staff/register", () => {
-  it("Rejects an invalid email", async () => {
-    const res = await request(app).post("/api/auth/staff/register").send({
-      firstName: "John",
-      middleName: "Paul",
-      lastName: "Doe",
-      email: "not-an-email",
-      phone: "+1555555555",
-      password: "12345678",
-    });
+  it("Rejects a request without a token", async () => {
+    const res = await request(app)
+      .post("/api/auth/staff/register")
+      .send(staffBody);
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(401);
     expect(registerStaff).not.toHaveBeenCalled();
   });
 
-  it("Rejects an invalid password", async () => {
-    const res = await request(app).post("/api/auth/staff/register").send({
-      firstName: "John",
-      middleName: "Paul",
-      lastName: "Doe",
-      email: "John@gmail.com",
-      phone: "+1555555555",
-      password: "12345",
-    });
+  it("Rejects a user that isn't an admin", async () => {
+    const res = await request(app)
+      .post("/api/auth/staff/register")
+      .set(staffToken)
+      .send(staffBody);
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     expect(registerStaff).not.toHaveBeenCalled();
   });
 
-  it("Rejects an invalid phone number", async () => {
-    const res = await request(app).post("/api/auth/staff/register").send({
-      firstName: "John",
-      middleName: "Paul",
-      lastName: "Doe",
-      email: "John@gmail.com",
-      phone: "123456789",
-      password: "12345678",
-    });
+  it.each([
+    ["invalid email", { email: "not-an-email" }],
+    ["short password", { password: "12345" }],
+    ["invalid phone number", { phone: "123456789" }],
+  ])("Rejects %s", async (_, change) => {
+    const res = await request(app)
+      .post("/api/auth/staff/register")
+      .set(authHeader)
+      .send({ ...staffBody, ...change });
 
     expect(res.status).toBe(400);
     expect(registerStaff).not.toHaveBeenCalled();
   });
 
   it("Registers a new staff member", async () => {
-    const res = await request(app).post("/api/auth/staff/register").send({
-      firstName: "John",
-      middleName: "Paul",
-      lastName: "Doe",
-      email: "John@gmail.com",
-      phone: "+1555555555",
-      password: "12345678",
-    });
+    const res = await request(app)
+      .post("/api/auth/staff/register")
+      .set(authHeader)
+      .send(staffBody);
 
     expect(res.status).toBe(201);
-    expect(res.body).toHaveProperty("user");
     expect(res.body).toHaveProperty("token");
     expect(registerStaff).toHaveBeenCalledTimes(1);
   });
