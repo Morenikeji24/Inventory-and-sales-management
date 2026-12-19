@@ -8,6 +8,7 @@ import {
   updateProductSchema,
 } from "../validators/products.js";
 import parseId from "../middleware/parseId.js";
+import { requireRole } from "../middleware/requireRole.js";
 
 const router = Router();
 
@@ -17,6 +18,7 @@ router.get("/", asyncHandler(products.listProducts));
 
 router.post(
   "/",
+  requireRole("ADMIN", "MANAGER"),
   validate(newProductSchema),
   asyncHandler(products.createProduct),
 );
