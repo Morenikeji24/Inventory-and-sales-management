@@ -16,6 +16,12 @@ router.use(authenticate);
 
 router.get("/", asyncHandler(products.listProducts));
 
+router.get(
+  "/low-stock",
+  requireRole("ADMIN", "MANAGER"),
+  asyncHandler(products.lowStock),
+);
+
 router.post(
   "/",
   requireRole("ADMIN", "MANAGER"),
@@ -25,6 +31,7 @@ router.post(
 
 router.patch(
   "/:id",
+  requireRole("ADMIN", "MANAGER"),
   parseId("id"),
   validate(updateProductSchema),
   asyncHandler(products.updateProduct),
@@ -32,6 +39,18 @@ router.patch(
 
 router.get("/:id", parseId("id"), asyncHandler(products.getProduct));
 
-router.delete("/:id", parseId("id"), asyncHandler(products.deleteProduct));
+router.get(
+  "/:id/movements",
+  parseId("id"),
+  requireRole("ADMIN", "MANAGER"),
+  asyncHandler(products.stockHistory),
+);
+
+router.delete(
+  "/:id",
+  requireRole("ADMIN", "MANAGER"),
+  parseId("id"),
+  asyncHandler(products.deleteProduct),
+);
 
 export default router;
