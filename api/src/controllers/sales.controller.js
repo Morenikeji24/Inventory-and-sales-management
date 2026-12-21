@@ -9,6 +9,7 @@ export const createSale = async (req, res) => {
   const sale = await prisma.$transaction(async (tx) => {
     let totalInKobo = 0;
     const saleItems = [];
+    const movements = [];
 
     for (const { productId, quantity } of items) {
       const product = await tx.product.findUnique({ where: { id: productId } });
@@ -24,11 +25,20 @@ export const createSale = async (req, res) => {
         throw httpError(409, `Not enough stock for ${product.name}`);
       }
 
+      const after = await tx.product.findUnique({ where: { id: productId } });
+      movements.push({
+        productId,
+        change: -quantity,
+        stockAfter: after.stock,
+        reason: "SALE",
+        staffId: req.user.id,
+      });
+
       totalInKobo += Math.round(Number(product.price) * 100) * quantity;
       saleItems.push({ productId, quantity, unitPrice: product.price });
     }
 
-    return tx.sale.create({
+    const created = await tx.sale.create({
       data: {
         staffId: req.user.id,
         customerId,
@@ -37,7 +47,14 @@ export const createSale = async (req, res) => {
       },
       include: { items: true },
     });
+
+    await tx.stockMovement.createMany({
+      data: movements.map((m) => ({ ...m, saleId: created.id })),
+    });
+
+    return created;
   });
+
   res.status(201).json({ sale });
 };
 
