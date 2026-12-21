@@ -8,7 +8,7 @@ vi.mock("../../lib/prisma.js", () => {
   const prisma = {
     product: { findUnique: vi.fn(), updateMany: vi.fn() },
     sale: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
-    // run the transaction function straight away, using this same fake client as "tx"
+    stockMovement: { createMany: vi.fn() },
     $transaction: vi.fn((fn) => fn(prisma)),
   };
   return { prisma };
@@ -75,6 +75,24 @@ describe("POST /api/sales (real controller)", () => {
       { productId: 1, quantity: 2, unitPrice: 200.5 },
       { productId: 2, quantity: 1, unitPrice: 100 },
     ]);
+    expect(prisma.stockMovement.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          productId: 1,
+          change: -2,
+          reason: "SALE",
+          staffId: 7,
+          saleId: 1,
+        }),
+        expect.objectContaining({
+          productId: 2,
+          change: -1,
+          reason: "SALE",
+          staffId: 7,
+          saleId: 1,
+        }),
+      ],
+    });
   });
 
   it("takes the seller from the token, not the request body", async () => {
